@@ -48,6 +48,23 @@ function compose_email({ recipients = "", subject = "", body = "" }) {
   document.querySelector("#compose-body").value = body;
 }
 
+function generateElement({
+  type = "div",
+  classes = [],
+  text = "",
+  childElements = [],
+}) {
+  const element = document.createElement(type);
+  classes.forEach((classToAdd) => {
+    element.classList.add(classToAdd);
+  });
+  element.innerText = text;
+  childElements.forEach((childElement) => {
+    element.appendChild(childElement);
+  });
+  return element;
+}
+
 function load_mailbox(mailbox) {
   // Show the mailbox and hide other views
   const emailsView = document.querySelector("#emails-view");
@@ -58,11 +75,13 @@ function load_mailbox(mailbox) {
   // Show the mailbox name
   emailsView.innerHTML = `<h3>${mailbox.charAt(0).toUpperCase() + mailbox.slice(1)}</h3>`;
 
+  // Generate the list of email "stubs" and add them to the view
   fetch(`/emails/${mailbox}`)
     .then((response) => response.json())
     .then((emails) => {
-      // Generate the list of email "stubs" and add them to the view
-      const emailList = generateElement({ classes: ["list-group"] });
+      const emailList = generateElement({
+        classes: ["list-group", "list-group-flush"],
+      });
       emails.forEach((email) => {
         const emailStub = generateEmailStub(email, mailbox);
         emailList.append(emailStub);
@@ -78,19 +97,27 @@ function generateEmailStub(email, mailbox) {
   });
   const secondLine = generateElement({ text: email.timestamp });
 
-  // Set the classes for the email "stub". If the email is read it has a grey background. If unread it has a white background.
-  const emailClasses = ["list-group-item", "my-1"];
-  email.read
-    ? emailClasses.push("bg-secondary")
-    : emailClasses.push("bg-white");
+  // Set the classes for the email "stub".
+  // If the email is read it has a light grey background.
+  // If unread it has a white background.
+  const emailClasses = ["list-group-item", "border", "my-1", "p-2"];
+  email.read ? emailClasses.push("bg-light") : emailClasses.push("bg-white");
 
   const emailStub = generateElement({
     classes: emailClasses,
     childElements: [firstLine, secondLine],
   });
-
-  // Clicking on the email stub marks the email read and opens it.
   emailStub.addEventListener("click", () => {
+    handleOpenEmail(email, mailbox);
+  });
+  emailStub.style.cursor = "pointer";
+
+  return emailStub;
+}
+
+function handleOpenEmail(email, mailbox) {
+  // Clicking on the email marks the email read and opens it for viewing.
+  if (!email.read) {
     fetch(`emails/${email.id}`, {
       method: "PUT",
       body: JSON.stringify({
@@ -99,12 +126,9 @@ function generateEmailStub(email, mailbox) {
     })
       .then(() => viewEmail(email.id, mailbox))
       .catch((error) => console.log(error));
-  });
-
-  // Make the mouse cursor into a pointer when hovering over the email stub.
-  emailStub.style.cursor = "pointer";
-
-  return emailStub;
+  } else {
+    viewEmail(email.id, mailbox);
+  }
 }
 
 function viewEmail(id, mailbox) {
@@ -144,23 +168,6 @@ function generateFullEmail(email, mailbox) {
   });
 
   return card;
-}
-
-function generateElement({
-  type = "div",
-  classes = [],
-  text = "",
-  childElements = [],
-}) {
-  const element = document.createElement(type);
-  classes.forEach((classToAdd) => {
-    element.classList.add(classToAdd);
-  });
-  element.textContent = text;
-  childElements.forEach((childElement) => {
-    element.appendChild(childElement);
-  });
-  return element;
 }
 
 function generateEmailHeader(email) {
@@ -218,16 +225,9 @@ function generateEmailFooter(email, mailbox) {
       classes: ["btn", "btn-primary"],
       text: email.archived ? "Unarchive" : "Archive",
     });
-    emailButtonArchiveToggle.addEventListener("click", () => {
-      fetch(`emails/${email.id}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          archived: !email.archived,
-        }),
-      })
-        .then(() => load_mailbox("inbox"))
-        .catch((error) => console.log(error));
-    });
+    emailButtonArchiveToggle.addEventListener("click", () =>
+      toggleArchived(email),
+    );
     footerElements.push(emailButtonArchiveToggle);
   }
 
@@ -239,7 +239,7 @@ function generateEmailFooter(email, mailbox) {
   emailButtonReply.addEventListener("click", () => {
     compose_email({
       recipients: email.sender,
-      subject: `${email.subject.slice[(0, 3)] === "Re: " ? "" : "Re: "}${email.subject}`,
+      subject: `${email.subject.slice(0, 4) === "Re: " ? "" : "Re: "}${email.subject}`,
       body: `On ${email.timestamp} ${email.sender} wrote: ${email.body}\r================\r`,
     });
   });
@@ -249,4 +249,15 @@ function generateEmailFooter(email, mailbox) {
     classes: ["card-footer"],
     childElements: footerElements,
   });
+}
+
+function toggleArchived(email) {
+  fetch(`emails/${email.id}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      archived: !email.archived,
+    }),
+  })
+    .then(() => load_mailbox("inbox"))
+    .catch((error) => console.log(error));
 }

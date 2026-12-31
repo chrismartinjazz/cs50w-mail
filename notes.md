@@ -159,3 +159,47 @@ This code creates a new div element, sets its innerHTML, adds an event handler t
 - You may find it helpful to edit mail/static/mail/styles.css to add any CSS you need for the application.
 - Recall that if you have a JavaScript array, you can loop over each element of that array using forEach.
 - Recall that normally, for POST and PUT requests, Django requires a CSRF token to guard against potential cross-site request forgery attacks. For this project, we’ve intentionally made the API routes CSRF-exempt, so you won’t need a token. In a real-world project, though, always best to guard against such potential vulnerabilities!
+
+## Demo Video Plan
+
+- Register two new users:
+  - user1@example.com | password
+  - user2@example.com | password
+- Sign in as user1@example.com
+- Send Mail:
+
+```txt
+Recipient: user2@example.com
+Subject: Testing our emails
+
+Body:
+Hi there, I'm testing our new email client.
+
+Can you please hit Reply and send me a reply, then archive the email to test.
+
+Thanks,
+
+User 1
+```
+
+- Log out, and log in as user2@example.com.
+- View Inbox
+- View Email
+- Archive the Email (view in Archive) then un-Archive it (view in Inbox)
+- Reply to the Email
+
+```txt
+Body:
+Yep, looks good! Here is my reply.
+
+Thanks,
+
+User 2
+```
+
+- Log out, and log in as user1@example.com
+- View Inbox, open new Email
+- Reply and show that the subject works correctly.
+- Click through mailboxes to finish.
+
+Video URL: https://youtu.be/F0luoRu4qWs
