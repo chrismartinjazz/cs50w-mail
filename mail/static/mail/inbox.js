@@ -50,25 +50,26 @@ function compose_email({ recipients = "", subject = "", body = "" }) {
 
 function load_mailbox(mailbox) {
   // Show the mailbox and hide other views
-  document.querySelector("#emails-view").style.display = "block";
+  const emailsView = document.querySelector("#emails-view");
+  emailsView.style.display = "block";
   document.querySelector("#compose-view").style.display = "none";
   document.querySelector("#email-view").style.display = "none";
 
   // Show the mailbox name
-  document.querySelector("#emails-view").innerHTML =
-    `<h3>${mailbox.charAt(0).toUpperCase() + mailbox.slice(1)}</h3>`;
+  emailsView.innerHTML = `<h3>${mailbox.charAt(0).toUpperCase() + mailbox.slice(1)}</h3>`;
 
   fetch(`/emails/${mailbox}`)
     .then((response) => response.json())
     .then((emails) => {
+      // Generate the list of email "stubs" and add them to the view
       const emailList = generateElement({ classes: ["list-group"] });
       emails.forEach((email) => {
         const emailStub = generateEmailStub(email, mailbox);
-
         emailList.append(emailStub);
       });
-      document.querySelector("#emails-view").append(emailList);
-    });
+      emailsView.append(emailList);
+    })
+    .catch((error) => console.log(error));
 }
 
 function generateEmailStub(email, mailbox) {
@@ -77,9 +78,9 @@ function generateEmailStub(email, mailbox) {
   });
   const secondLine = generateElement({ text: email.timestamp });
 
-  // Set the email classes. If the email is read it has a grey background. If unread it has a white background.
+  // Set the classes for the email "stub". If the email is read it has a grey background. If unread it has a white background.
   const emailClasses = ["list-group-item", "my-1"];
-  email.read === true
+  email.read
     ? emailClasses.push("bg-secondary")
     : emailClasses.push("bg-white");
 
@@ -88,17 +89,19 @@ function generateEmailStub(email, mailbox) {
     childElements: [firstLine, secondLine],
   });
 
-  // Clicking on the email marks it read and opens it for reading.
+  // Clicking on the email stub marks the email read and opens it.
   emailStub.addEventListener("click", () => {
     fetch(`emails/${email.id}`, {
       method: "PUT",
       body: JSON.stringify({
         read: true,
       }),
-    }).then(() => viewEmail(email.id, mailbox));
+    })
+      .then(() => viewEmail(email.id, mailbox))
+      .catch((error) => console.log(error));
   });
 
-  // Make the mouse cursor into a pointer when hovering over the email.
+  // Make the mouse cursor into a pointer when hovering over the email stub.
   emailStub.style.cursor = "pointer";
 
   return emailStub;
@@ -120,16 +123,47 @@ function viewEmail(id, mailbox) {
   emailView.innerHTML = "";
   emailView.appendChild(heading);
 
+  // Get the email and show it in the email view.
   fetch(`emails/${id}`)
     .then((response) => response.json())
     .then((email) => {
       const emailDiv = generateFullEmail(email, mailbox);
       document.querySelector("#email-view").appendChild(emailDiv);
-    });
+    })
+    .catch((error) => console.log(error));
 }
 
 function generateFullEmail(email, mailbox) {
-  // Generate the Header
+  const cardHeader = generateEmailHeader(email);
+  const cardBody = generateEmailBody(email);
+  const cardFooter = generateEmailFooter(email, mailbox);
+
+  const card = generateElement({
+    classes: ["card"],
+    childElements: [cardHeader, cardBody, cardFooter],
+  });
+
+  return card;
+}
+
+function generateElement({
+  type = "div",
+  classes = [],
+  text = "",
+  childElements = [],
+}) {
+  const element = document.createElement(type);
+  classes.forEach((classToAdd) => {
+    element.classList.add(classToAdd);
+  });
+  element.textContent = text;
+  childElements.forEach((childElement) => {
+    element.appendChild(childElement);
+  });
+  return element;
+}
+
+function generateEmailHeader(email) {
   const emailSubject = generateElement({
     type: "h5",
     classes: ["card-title"],
@@ -154,12 +188,14 @@ function generateFullEmail(email, mailbox) {
     emailRecipients,
     emailTimestamp,
   ];
-  const cardHeader = generateElement({
+
+  return generateElement({
     classes: ["card-header"],
     childElements: headerElements,
   });
+}
 
-  // Generate the Body
+function generateEmailBody(email) {
   const emailBody = generateElement({
     type: "p",
     classes: ["card-text"],
@@ -167,14 +203,15 @@ function generateFullEmail(email, mailbox) {
   });
 
   const bodyElements = [emailBody];
-  const cardBody = generateElement({
+  return generateElement({
     classes: ["card-body"],
     childElements: bodyElements,
   });
+}
 
-  // Generate the Footer
-
+function generateEmailFooter(email, mailbox) {
   const footerElements = [];
+
   if (mailbox != "sent") {
     const emailButtonArchiveToggle = generateElement({
       type: "button",
@@ -187,10 +224,13 @@ function generateFullEmail(email, mailbox) {
         body: JSON.stringify({
           archived: !email.archived,
         }),
-      }).then(() => load_mailbox("inbox"));
+      })
+        .then(() => load_mailbox("inbox"))
+        .catch((error) => console.log(error));
     });
     footerElements.push(emailButtonArchiveToggle);
   }
+
   const emailButtonReply = generateElement({
     type: "button",
     classes: ["btn", "btn-primary"],
@@ -204,33 +244,9 @@ function generateFullEmail(email, mailbox) {
     });
   });
   footerElements.push(emailButtonReply);
-  const cardFooter = generateElement({
+
+  return generateElement({
     classes: ["card-footer"],
     childElements: footerElements,
   });
-
-  // Assemble the email card
-  const card = generateElement({
-    classes: ["card"],
-    childElements: [cardHeader, cardBody, cardFooter],
-  });
-
-  return card;
-}
-
-function generateElement({
-  type = "div",
-  classes = [],
-  text = "",
-  childElements = [],
-}) {
-  const element = document.createElement(type);
-  classes.forEach((classToAdd) => {
-    element.classList.add(classToAdd);
-  });
-  element.textContent = text;
-  childElements.forEach((childElement) => {
-    element.appendChild(childElement);
-  });
-  return element;
 }
